@@ -1,4 +1,4 @@
-ARG DEBIAN_VERSION=13-slim
+ARG DEBIAN_VERSION=13.7-slim
 FROM docker.io/library/debian:${DEBIAN_VERSION} as container
 
 # ╭――――――――――――――――――――╮
@@ -8,7 +8,7 @@ LABEL org.opencontainers.image.title="debian"
 LABEL org.opencontainers.image.description="A Debian base container."
 LABEL org.opencontainers.image.url="https://hub.docker.com/r/gautada/debian"
 LABEL org.opencontainers.image.source="https://github.com/gautada/debian"
-LABEL org.opencontainers.image.version="${IMAGE_VERSION}"
+LABEL org.opencontainers.image.version="${DEBIAN_VERSION}"
 LABEL org.opencontainers.image.license="Debian Free Software Guidelines (DFSG)"
 
 # ╭――――――――――――――――――――╮
@@ -27,7 +27,6 @@ LABEL org.opencontainers.image.license="Debian Free Software Guidelines (DFSG)"
 # vim.tiny - Standard editor
 # zsh - Standardized shell
 RUN apt-get update \
- && apt-get full-upgrade --yes \
  && apt-get install --yes --no-install-recommends \
             ca-certificates curl procps s6 sudo tzdata vim.tiny zsh \
  && apt-get clean \
@@ -100,8 +99,10 @@ RUN chmod +x /usr/bin/container-version
 # This signature is added to the container build via a build-arg parameter.
 # The signature-container.sh script returns the local signature.
 # The signature-repository.sh script returns the latest repository signature.
+ARG DEBIAN_VERSION=13.7-slim
 ARG GIT_COMMIT
 RUN /bin/mkdir -p /etc/container \
+ && echo "${DEBIAN_VERSION%%-*}" > /etc/container/osversion \
  && echo "${GIT_COMMIT:-unknown}" > /etc/container/signature
 COPY usr/bin/container-signature /usr/bin/container-signature
 COPY usr/bin/container-basesignature /usr/bin/container-basesignature
