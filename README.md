@@ -5,8 +5,15 @@ health checks, and common operational helpers.
 
 ## Base image and build args
 
-- Base image: `docker.io/library/debian:${IMAGE_VERSION}`
-- Default `IMAGE_VERSION`: `13-slim`
+- Base image: `docker.io/library/debian:${DEBIAN_VERSION}`
+- Default `DEBIAN_VERSION`: `13.7-slim` (pinned in `.args`)
+- The `.args` file is a podman build-arg-file: pass it with
+  `podman build --build-arg-file .args .` to set `DEBIAN_VERSION`.
+- The image does **not** run `apt-get full-upgrade`; the Debian release is
+  the one shipped by the base tag. To bump, update `DEBIAN_VERSION` in
+  `.args` and in the two `ARG DEBIAN_VERSION` defaults in the Containerfile.
+- The pinned release (e.g. `13.7`) is written to `/etc/container/osversion`
+  at build time and used by `osversion-check` (offline, no network call).
 - Optional build args:
   - `GIT_COMMIT` (written to `/etc/container/signature`)
   - `USER` (default `debian`)
@@ -16,10 +23,9 @@ health checks, and common operational helpers.
 Example build:
 
 ```bash
-podman build -t debian \
-  --build-arg IMAGE_VERSION=13-slim \
+podman build --build-arg-file .args \
   --build-arg GIT_COMMIT="$(git rev-parse --short HEAD)" \
-  .
+  -t debian .
 ```
 
 ## What this image configures
@@ -231,7 +237,7 @@ or use `fsGroup: 1000` in the pod security context.
 ## Runtime helpers
 
 - `/usr/bin/container-version`
-  Prints `/etc/debian_version` by default.
+  Prints the pinned Debian release from `/etc/container/osversion`.
 - `/usr/bin/container-backup`
   Placeholder backup script; default output is informational only.
 - `/usr/bin/container-signature`
