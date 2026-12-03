@@ -1,4 +1,4 @@
-ARG DEBIAN_VERSION=13.7-slim
+ARG DEBIAN_VERSION=13.8-slim
 FROM docker.io/library/debian:${DEBIAN_VERSION} as container
 
 # ╭――――――――――――――――――――╮
@@ -99,7 +99,7 @@ RUN chmod +x /usr/bin/container-version
 # This signature is added to the container build via a build-arg parameter.
 # The signature-container.sh script returns the local signature.
 # The signature-repository.sh script returns the latest repository signature.
-ARG DEBIAN_VERSION=13.7-slim
+ARG DEBIAN_VERSION=13.8-slim
 ARG GIT_COMMIT
 RUN /bin/mkdir -p /etc/container \
  && echo "${DEBIAN_VERSION%%-*}" > /etc/container/osversion \
