@@ -27,6 +27,7 @@ LABEL org.opencontainers.image.license="Debian Free Software Guidelines (DFSG)"
 # vim.tiny - Standard editor
 # zsh - Standardized shell
 RUN apt-get update \
+ && apt-get upgrade --yes \
  && apt-get install --yes --no-install-recommends \
             ca-certificates curl procps s6 sudo tzdata vim.tiny zsh \
  && apt-get clean \
