@@ -9,4 +9,5 @@
 # `sleep infinity` uses zero CPU and is universally available via GNU
 # coreutils. It replaces the former crond service that required root.
 
-exec sleep infinity
+APP_USER=$(id -nu 1000 2>/dev/null || echo "debian")
+exec s6-setuidgid "${APP_USER}" sleep infinity
