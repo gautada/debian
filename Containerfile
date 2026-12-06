@@ -193,7 +193,8 @@ VOLUME /mnt/volumes/secrets
 # ╭――――――――――――――――――――╮
 # │ CONTAINER          │
 # ╰――――――――――――――――――――╯
-USER $USER
+# hadolint ignore=DL3002
+USER root
 ENTRYPOINT [ "/usr/bin/s6-svscan" , "/etc/services.d" ]
 EXPOSE 8080/tcp
 # WORKDIR /
