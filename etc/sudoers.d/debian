@@ -24,3 +24,6 @@
 
 # jq - Parsing JSON
 %privileged ALL = (ALL) NOPASSWD: /usr/bin/apt install --yes jq
+
+# cron - Allow the container user to start the cron daemon via s6
+%privileged ALL = (ALL) NOPASSWD: /usr/sbin/cron

@@ -1,8 +1,7 @@
 #!/bin/sh
 #
-# This is a simple place holder that just prints output to the log to prove
-# that the script is being called on a regular basis. Downstream containers
-# should overload this script with it's own backup script by over-writting
-# /usr/bin/container-backup
+# Default container-backup script (no-op). Runs every 5 minutes via the
+# debian user's crontab. Downstream containers should overwrite this file
+# at /usr/bin/container-backup with their own backup implementation.
 
-echo "BACKUP: default script that does nothing"
+echo "BACKUP: $(date -Iseconds) — default no-op (override in downstream container)"

@@ -1,0 +1,12 @@
+#!/bin/sh
+# ╭――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――╮
+# │ CROND - S6 SERVICE SCRIPT                                                  │
+# ╰――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――╯
+# This script is an s6 service run script that runs the cron daemon.
+# It is placed at /etc/services.d/crond/run and executed by s6-svscan.
+#
+# s6-svscan runs as the debian user (1000:1000). cron requires root to
+# write its PID file and switch UIDs for user jobs, so we escalate via
+# sudo (NOPASSWD rule in /etc/sudoers.d/debian).
+
+exec sudo cron -f

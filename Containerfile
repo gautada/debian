@@ -19,6 +19,7 @@ LABEL org.opencontainers.image.license="Debian Free Software Guidelines (DFSG)"
 # install and then clean the package management system.
 #
 # ca-certificate - Needed to support all manor of SSL stuff
+# cron - Cron daemon for scheduled user-level jobs
 # curl - HTTP(s) client
 # procps - System information
 # s6 - Control container processes
@@ -29,7 +30,7 @@ LABEL org.opencontainers.image.license="Debian Free Software Guidelines (DFSG)"
 RUN apt-get update \
  && apt-get upgrade --yes \
  && apt-get install --yes --no-install-recommends \
-            ca-certificates curl procps s6 sudo tzdata vim.tiny zsh \
+            ca-certificates cron curl procps s6 sudo tzdata vim.tiny zsh \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 
@@ -63,16 +64,20 @@ RUN /bin/mkdir -p /mnt/volumes/configuration \
                   /mnt/volumes/secrets
  
 # ╭――――――――――――――――――――――――╮
-# │ DAEMON - IDLE          │
+# │ DAEMON - CROND         │
 # ╰――――――――――――――――――――――――╯
-# The idle service keeps s6-svscan alive without requiring any daemon.
-# It replaces the former crond service.
-COPY etc/services.d/idle/run /etc/services.d/idle/run
+# The crond service runs the cron daemon under s6 supervision.
+# User-level crontabs let the debian user (uid 1000) schedule jobs
+# such as container-backup without requiring root.
+COPY etc/services.d/crond/run /etc/services.d/crond/run
+RUN chmod +x /etc/services.d/crond/run
 # This is the default container backup script. The intention is that the
 # downstream containers would overload and replace this script with their own
-# backup definition.
+# backup definition. It runs every 5 minutes via the debian user's crontab.
 COPY usr/bin/container-backup /usr/bin/container-backup
 RUN chmod +x /usr/bin/container-backup
+# Seed the debian user's crontab (installed later after user creation).
+COPY etc/crontab.debian /etc/crontab.debian
 
 # ╭――――――――――――――――――――╮
 # │ PRIVILEGE          │
@@ -172,7 +177,8 @@ RUN /usr/sbin/groupadd --gid $GID $USER \
  && /usr/sbin/useradd --create-home --gid $GID --shell /bin/zsh \
                       --uid $UID $USER \
  && /usr/sbin/usermod -aG privileged,uucp $USER \
- && /usr/bin/passwd -l $USER
+ && /usr/bin/passwd -l $USER \
+ && /usr/bin/crontab -u $USER /etc/crontab.debian
  # When you overload the user in a downstream container
  # PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 24)"
  # printf '%s:%s\n' "$USER" "$PASSWORD" | /usr/sbin/chpasswd
@@ -194,8 +200,7 @@ VOLUME /mnt/volumes/secrets
 # ╭――――――――――――――――――――╮
 # │ CONTAINER          │
 # ╰――――――――――――――――――――╯
-# hadolint ignore=DL3002
-USER root
+USER $USER
 ENTRYPOINT [ "/usr/bin/s6-svscan" , "/etc/services.d" ]
 EXPOSE 8080/tcp
 # WORKDIR /
