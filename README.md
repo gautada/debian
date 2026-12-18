@@ -44,7 +44,7 @@ podman build --build-arg-file .args \
 - Adds a `privileged` group (gid `99`) and includes the main container user
 - Uses `/bin/zsh` as the default shell for the container user
 - Entrypoint: `/usr/bin/s6-svscan /etc/services.d`
-- Runs as `USER root` (required for s6-svscan and crond)
+- Runs as `USER debian` (uid 1000); crond escalates via sudo
 - Exposes `8080/tcp`
 
 ## s6 process supervision
@@ -58,20 +58,21 @@ system. s6-svscan runs as PID 1 and supervises all services defined under
 Process tree at runtime:
 
 ```text
-PID 1: s6-svscan /etc/services.d    [root]
+PID 1: s6-svscan /etc/services.d    [debian, uid 1000]
   |
-  +-- s6-supervise crond             [root]
+  +-- s6-supervise crond             [debian]
   |     |
-  |     +-- cron -f                  [root]
+  |     +-- sudo cron -f             [root, via NOPASSWD sudoers]
   |
-  +-- s6-supervise <app-service>     [root]
+  +-- s6-supervise <app-service>     [debian]
         |
-        +-- application              [debian, via s6-setuidgid]
+        +-- application              [debian]
 ```
 
-s6-svscan runs as root so it can supervise services that require root
-privileges (such as crond). Application services should drop privileges using
-`s6-setuidgid` in their `run` scripts (see below).
+s6-svscan runs as the `debian` user (uid 1000). Services that require root
+(such as crond) escalate via `sudo` using the NOPASSWD rules in
+`/etc/sudoers.d/debian`. Application services run directly as the `debian`
+user without privilege escalation.
 
 ### Service directory convention
 
@@ -114,18 +115,19 @@ Example `run` script for a service that runs as the `debian` user:
 
 ```sh
 #!/bin/sh
-exec s6-setuidgid debian /usr/bin/myapp --foreground
+exec /usr/bin/myapp --foreground
 ```
 
 Example `run` script for a service that requires root:
 
 ```sh
 #!/bin/sh
-exec /usr/sbin/my-root-daemon -f
+exec sudo /usr/sbin/my-root-daemon -f
 ```
 
-Use `s6-setuidgid <user>` to drop privileges for application services. Only
-services that genuinely require root (like crond) should omit it.
+Since s6-svscan runs as the `debian` user, application services run as
+`debian` by default. Only services that genuinely require root (like crond)
+need `sudo`.
 
 ### Runtime service management
 
@@ -208,9 +210,9 @@ brought down. Use it for final cleanup.
 
 ### Kubernetes integration
 
-Since s6-svscan runs as root (PID 1), the Containerfile does not set a `USER`
-directive. Non-root execution for interactive sessions is enforced at the
-Kubernetes pod level.
+Since s6-svscan runs as the `debian` user (uid 1000), the image is compatible
+with non-root pod security contexts. The crond service escalates via sudo
+only when needed.
 
 Recommended pod `securityContext`:
 
@@ -221,15 +223,12 @@ spec:
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
-        allowPrivilegeEscalation: false
 ```
 
-This ensures `kubectl exec` sessions run as the `debian` user (UID 1000)
-while allowing s6-svscan (PID 1) to run as root for service supervision.
-
-Note: `runAsNonRoot: true` is **not compatible** with this image because
-PID 1 runs as root. Use `runAsUser: 1000` instead to control the exec session
-identity.
+Note: `allowPrivilegeEscalation: true` (the default) is required so that
+`sudo cron -f` can escalate to root for the cron daemon. Setting
+`allowPrivilegeEscalation: false` will prevent crond and any sudo commands
+from working.
 
 For volume mounts, ensure the volume permissions are compatible with UID 1000
 or use `fsGroup: 1000` in the pod security context.
@@ -275,8 +274,8 @@ The image includes an s6-supervised cron daemon at:
 
 - `/etc/services.d/crond/run`
 
-It runs `cron -f` (foreground) as root under s6 supervision and will be
-automatically restarted if it crashes.
+It runs `sudo cron -f` (foreground, escalated via NOPASSWD sudoers rule)
+under s6 supervision and will be automatically restarted if it crashes.
 
 ### User-level cron jobs
 
@@ -316,6 +315,7 @@ Default sudo rules are in:
 
 Current defaults include `NOPASSWD` access for:
 
+- `/usr/sbin/cron` (used by the s6 crond service to escalate to root)
 - `/usr/sbin/update-ca-certificates`
 - `/usr/bin/apt update`
 - targeted `apt install --yes ...` for select troubleshooting tools
@@ -382,7 +382,7 @@ podman exec debian container-test
 - Override `/usr/bin/container-backup` with app-specific backup logic.
 - Override `/usr/bin/container-version` to report your app version.
 - Add service directories under `/etc/services.d/<service>/run`.
-- Use `s6-setuidgid debian` in `run` scripts to drop to the non-root user.
+- Use `sudo` in `run` scripts only for services that require root (e.g. crond).
 - Add custom health checks under `/etc/health.d`.
 - Extend sudo policy via additional files in `/etc/sudoers.d`.
 
