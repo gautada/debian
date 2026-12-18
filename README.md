@@ -30,7 +30,7 @@ podman build --build-arg-file .args \
 
 ## What this image configures
 
-- Installs: `ca-certificates`, `curl`, `procps`, `s6`, `sudo`,
+- Installs: `ca-certificates`, `cron`, `curl`, `procps`, `s6`, `sudo`,
   `tzdata`, `vim.tiny`, `zsh`
 - Sets timezone to `America/New_York`
 - Sets locale:
@@ -44,7 +44,7 @@ podman build --build-arg-file .args \
 - Adds a `privileged` group (gid `99`) and includes the main container user
 - Uses `/bin/zsh` as the default shell for the container user
 - Entrypoint: `/usr/bin/s6-svscan /etc/services.d`
-- Runs as `USER debian` (non-root)
+- Runs as `USER root` (required for s6-svscan and crond)
 - Exposes `8080/tcp`
 
 ## s6 process supervision
@@ -62,7 +62,7 @@ PID 1: s6-svscan /etc/services.d    [root]
   |
   +-- s6-supervise crond             [root]
   |     |
-  |     +-- /usr/sbin/cron -f -L 8   [root]
+  |     +-- cron -f                  [root]
   |
   +-- s6-supervise <app-service>     [root]
         |
@@ -239,7 +239,8 @@ or use `fsGroup: 1000` in the pod security context.
 - `/usr/bin/container-version`
   Prints the pinned Debian release from `/etc/container/osversion`.
 - `/usr/bin/container-backup`
-  Placeholder backup script; default output is informational only.
+  No-op backup stub; runs every 5 minutes via the debian user's crontab.
+  Downstream containers override this with app-specific backup logic.
 - `/usr/bin/container-signature`
   Prints the local build signature from `/etc/container/signature`.
 - `/usr/bin/container-basesignature`
@@ -268,25 +269,44 @@ To add downstream checks, copy executable scripts into `/etc/health.d/`.
 Each script receives the check type (for example `liveness`, `readiness`, or
 `startup`) as argument 1.
 
-## Idle service
+## Cron service
 
-The image includes an s6-supervised cron service at:
+The image includes an s6-supervised cron daemon at:
 
-- `/etc/services.d/idle/run`
+- `/etc/services.d/crond/run`
 
-It runs as root:
+It runs `cron -f` (foreground) as root under s6 supervision and will be
+automatically restarted if it crashes.
 
-- `/usr/sbin/cron -f -L 8`
+### User-level cron jobs
 
-Cron requires root privileges for system crontabs. It runs under s6
-supervision and will be automatically restarted if it crashes.
+The `debian` user (uid 1000) is seeded with a crontab at build time from
+`etc/crontab.debian`:
 
-An hourly job is prewired:
+```text
+*/5 * * * * /usr/bin/container-backup > /proc/1/fd/1 2>&1
+```
 
-- `/etc/cron.hourly/container-backup` -> `/usr/bin/container-backup`
+This runs `/usr/bin/container-backup` every 5 minutes, with output directed to
+the container's stdout (visible via `podman logs`).
 
-Downstream containers can add scheduled tasks via `/etc/cron.d/` drop-in
-files or by overriding `/usr/bin/container-backup`.
+At runtime, the `debian` user can manage their own cron jobs:
+
+```bash
+# List current crontab
+crontab -l
+
+# Edit crontab (adds/removes jobs in user space)
+crontab -e
+```
+
+Downstream containers can:
+
+- Override `/usr/bin/container-backup` with app-specific backup logic
+- Add entries to the user crontab via `crontab -e` at runtime
+- Seed additional crontab entries at build time by appending to the crontab
+  file and re-installing it with `crontab -u <user> <file>`
+- Add system-level scheduled tasks via `/etc/cron.d/` drop-in files
 
 ## Sudo privileges
 
@@ -375,13 +395,14 @@ podman exec debian container-test
 ├── Containerfile
 ├── README.md
 ├── etc
+│   ├── crontab.debian
 │   ├── health.d
 │   │   ├── appversion-check
 │   │   ├── osversion-check
 │   │   ├── packages-check
 │   │   └── signature-check
 │   ├── services.d
-│   │   └── idle
+│   │   └── crond
 │   │       └── run
 │   ├── skel
 │   │   ├── .vimrc
