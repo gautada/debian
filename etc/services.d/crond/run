@@ -1,0 +1,11 @@
+#!/bin/sh
+# ╭――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――╮
+# │ CROND - S6 SERVICE SCRIPT                                                  │
+# ╰――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――╯
+# This script is an s6 service run script that runs the cron daemon.
+# It is placed at /etc/services.d/crond/run and executed by s6-svscan.
+#
+# cron -f runs in the foreground so s6 can supervise it.
+# User-level crontabs (e.g. the debian user) are managed via `crontab -e`.
+
+exec cron -f
