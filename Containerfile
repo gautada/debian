@@ -76,7 +76,8 @@ RUN chmod +x /etc/services.d/crond/run
 # backup definition. It runs every 5 minutes via the debian user's crontab.
 COPY usr/bin/container-backup /usr/bin/container-backup
 RUN chmod +x /usr/bin/container-backup
-# Seed the debian user's crontab (installed later after user creation).
+# Template crontab for downstream containers. Not installed here — downstream
+# agent containers install it for their final user (see USER section comments).
 COPY etc/crontab.debian /etc/crontab.debian
 
 # ╭――――――――――――――――――――╮
@@ -177,11 +178,14 @@ RUN /usr/sbin/groupadd --gid $GID $USER \
  && /usr/sbin/useradd --create-home --gid $GID --shell /bin/zsh \
                       --uid $UID $USER \
  && /usr/sbin/usermod -aG privileged,uucp $USER \
- && /usr/bin/passwd -l $USER \
- && /usr/bin/crontab -u $USER /etc/crontab.debian
+ && /usr/bin/passwd -l $USER
  # When you overload the user in a downstream container
  # PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 24)"
  # printf '%s:%s\n' "$USER" "$PASSWORD" | /usr/sbin/chpasswd
+ #
+ # Crontab: downstream agent containers must install the crontab for their
+ # final user. The template is available at /etc/crontab.debian. Example:
+ #   RUN /usr/bin/crontab -u $USER /etc/crontab.debian
 
 # ╭――――――――――――――――――――╮
 # │ FILES              │
