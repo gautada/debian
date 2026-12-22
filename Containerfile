@@ -73,11 +73,12 @@ COPY etc/services.d/crond/run /etc/services.d/crond/run
 RUN chmod +x /etc/services.d/crond/run
 # This is the default container backup script. The intention is that the
 # downstream containers would overload and replace this script with their own
-# backup definition. It runs every 5 minutes via the debian user's crontab.
+# backup definition. It runs every minute via the uid 1000 user's crontab.
 COPY usr/bin/container-backup /usr/bin/container-backup
 RUN chmod +x /usr/bin/container-backup
-# Template crontab for downstream containers. Not installed here — downstream
-# agent containers install it for their final user (see USER section comments).
+# Template crontab for uid 1000. Installed at runtime by the crond s6
+# service using uid 1000 lookup (username-agnostic). Downstream containers
+# override /usr/bin/container-backup or change the schedule.
 COPY etc/crontab.debian /etc/crontab.debian
 
 # ╭――――――――――――――――――――╮
@@ -183,9 +184,9 @@ RUN /usr/sbin/groupadd --gid $GID $USER \
  # PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 24)"
  # printf '%s:%s\n' "$USER" "$PASSWORD" | /usr/sbin/chpasswd
  #
- # Crontab: downstream agent containers must install the crontab for their
- # final user. The template is available at /etc/crontab.debian. Example:
- #   RUN /usr/bin/crontab -u $USER /etc/crontab.debian
+ # Crontab: installed at runtime by the crond s6 service, which looks up
+ # uid 1000's current username and runs `crontab -u <user> /etc/crontab.debian`.
+ # This is username-agnostic — downstream renames do not break the crontab.
 
 # ╭――――――――――――――――――――╮
 # │ FILES              │
