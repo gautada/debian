@@ -27,3 +27,6 @@
 
 # cron - Allow the container user to start the cron daemon via s6
 %privileged ALL = (ALL) NOPASSWD: /usr/sbin/cron
+
+# crontab - Allow the container user to install crontabs via s6
+%privileged ALL = (ALL) NOPASSWD: /usr/bin/crontab
