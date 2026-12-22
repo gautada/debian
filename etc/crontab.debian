@@ -1,4 +1,6 @@
-# Container crontab for the debian user (uid 1000).
-# Downstream containers override /usr/bin/container-backup with their own
-# implementation or add additional entries via `crontab -e` at runtime.
-*/5 * * * * /usr/bin/container-backup > /proc/1/fd/1 2>&1
+# Container crontab for the uid 1000 user.
+# Installed at runtime by the crond s6 service for whatever username
+# owns uid 1000 (username-agnostic). Downstream containers override
+# /usr/bin/container-backup with their own implementation, change the
+# schedule, or add additional entries via `crontab -e` at runtime.
+* * * * * /usr/bin/container-backup > /proc/1/fd/1 2>&1

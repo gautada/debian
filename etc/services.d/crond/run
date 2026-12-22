@@ -8,5 +8,15 @@
 # s6-svscan runs as the debian user (1000:1000). cron requires root to
 # write its PID file and switch UIDs for user jobs, so we escalate via
 # sudo (NOPASSWD rule in /etc/sudoers.d/debian).
+#
+# Username-agnostic crontab install: at runtime, look up which username
+# owns uid 1000 (may have been renamed by downstream containers) and
+# install the template crontab for that user. This avoids the spool-file
+# rename problem (cron tracks crontabs by username, not uid).
+
+CRON_USER=$(getent passwd 1000 | cut -d: -f1)
+if [ -n "$CRON_USER" ] && [ -f /etc/crontab.debian ]; then
+    sudo crontab -u "$CRON_USER" /etc/crontab.debian
+fi
 
 exec sudo cron -f
